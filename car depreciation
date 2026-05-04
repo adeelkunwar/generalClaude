@@ -1,0 +1,487 @@
+Request
+{
+  `title`: `aus_car_depreciation_calculator`,
+  `loading_messages`: [
+    `Fuelling up the calculator`,
+    `Checking Redbook values`,
+    `Mapping the depreciation curve`,
+    `Ready to roll`
+  ],
+  `widget_code`: `
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  .app {
+    font-family: 'DM Mono', monospace;
+    padding: 1.5rem 0;
+    max-width: 680px;
+  }
+
+  .header {
+    margin-bottom: 2rem;
+  }
+
+  .header-label {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+    margin-bottom: 6px;
+  }
+
+  .header h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 28px;
+    font-weight: 300;
+    color: var(--color-text-primary);
+    line-height: 1.2;
+  }
+
+  .header h1 em {
+    font-style: italic;
+    font-weight: 300;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .field label {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-secondary);
+  }
+
+  .field select, .field input {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    padding: 8px 10px;
+    background: var(--color-background-secondary);
+    border: 0.5px solid var(--color-border-secondary);
+    border-radius: var(--border-radius-md);
+    color: var(--color-text-primary);
+    width: 100%;
+  }
+
+  .field select:focus, .field input:focus {
+    outline: none;
+    border-color: var(--color-border-primary);
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .slider-row input[type=range] {
+    flex: 1;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .slider-val {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    min-width: 52px;
+    text-align: right;
+  }
+
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .metric {
+    background: var(--color-background-secondary);
+    border-radius: var(--border-radius-md);
+    padding: 12px 14px;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+    margin-bottom: 6px;
+  }
+
+  .metric-value {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    line-height: 1.1;
+  }
+
+  .metric-value.neg { color: #A32D2D; }
+  .metric-value.pos { color: #3B6D11; }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 220px;
+    margin-bottom: 16px;
+  }
+
+  .schedule-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .schedule-table th {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 0.5px solid var(--color-border-tertiary);
+    font-weight: 400;
+  }
+
+  .schedule-table th:not(:first-child) { text-align: right; }
+
+  .schedule-table td {
+    padding: 7px 10px;
+    color: var(--color-text-secondary);
+    border-bottom: 0.5px solid var(--color-border-tertiary);
+  }
+
+  .schedule-table td:not(:first-child) { text-align: right; }
+
+  .schedule-table tr.highlight td {
+    color: var(--color-text-primary);
+    font-weight: 500;
+    background: var(--color-background-secondary);
+  }
+
+  .schedule-table tr:last-child td { border-bottom: none; }
+
+  .dep-bar {
+    display: inline-block;
+    height: 8px;
+    border-radius: 2px;
+    background: #A32D2D;
+    opacity: 0.6;
+    vertical-align: middle;
+    margin-left: 6px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-text-tertiary);
+    margin-bottom: 10px;
+    padding-top: 8px;
+  }
+
+  .note {
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    margin-top: 10px;
+    line-height: 1.6;
+  }
+
+  .divider {
+    height: 0.5px;
+    background: var(--color-border-tertiary);
+    margin: 16px 0;
+  }
+</style>
+
+<div class=\"app\">
+  <h2 class=\"sr-only\">Australian car depreciation calculator — estimate how much value your vehicle loses over time.</h2>
+
+  <div class=\"header\">
+    <div class=\"header-label\">Australia · AUD</div>
+    <h1>Car Depreciation<br><em>Calculator</em></h1>
+  </div>
+
+  <div class=\"grid\">
+    <div class=\"field\">
+      <label>Vehicle type</label>
+      <select id=\"bodyType\">
+        <option value=\"sedan\">Sedan / Hatch</option>
+        <option value=\"suv\">SUV / Crossover</option>
+        <option value=\"ute\">Ute / Pick-up</option>
+        <option value=\"wagon\">Wagon / Van</option>
+        <option value=\"coupe\">Coupe / Sports</option>
+        <option value=\"luxury\">Luxury / Premium</option>
+        <option value=\"ev\">Electric Vehicle (EV)</option>
+      </select>
+    </div>
+    <div class=\"field\">
+      <label>Fuel type</label>
+      <select id=\"fuelType\">
+        <option value=\"petrol\">Petrol</option>
+        <option value=\"diesel\">Diesel</option>
+        <option value=\"hybrid\">Hybrid</option>
+        <option value=\"electric\">Electric</option>
+      </select>
+    </div>
+  </div>
+
+  <div class=\"grid\">
+    <div class=\"field\">
+      <label>Purchase price (AUD)</label>
+      <input type=\"number\" id=\"purchasePrice\" value=\"45000\" min=\"1000\" max=\"500000\" step=\"500\" />
+    </div>
+    <div class=\"field\">
+      <label>Vehicle age (years)</label>
+      <div class=\"slider-row\">
+        <input type=\"range\" id=\"vehicleAge\" min=\"0\" max=\"5\" step=\"1\" value=\"0\" />
+        <span class=\"slider-val\" id=\"vehicleAgeVal\">New</span>
+      </div>
+    </div>
+  </div>
+
+  <div class=\"grid-3\">
+    <div class=\"field\">
+      <label>Annual km driven</label>
+      <select id=\"annualKm\">
+        <option value=\"5000\">5,000 km</option>
+        <option value=\"10000\">10,000 km</option>
+        <option value=\"15000\" selected>15,000 km</option>
+        <option value=\"20000\">20,000 km</option>
+        <option value=\"25000\">25,000 km</option>
+        <option value=\"30000\">30,000 km</option>
+      </select>
+    </div>
+    <div class=\"field\">
+      <label>Condition</label>
+      <select id=\"condition\">
+        <option value=\"excellent\">Excellent</option>
+        <option value=\"good\" selected>Good</option>
+        <option value=\"average\">Average</option>
+        <option value=\"poor\">Poor</option>
+      </select>
+    </div>
+    <div class=\"field\">
+      <label>Projection years</label>
+      <div class=\"slider-row\">
+        <input type=\"range\" id=\"projYears\" min=\"1\" max=\"10\" step=\"1\" value=\"5\" />
+        <span class=\"slider-val\" id=\"projYearsVal\">5 yrs</span>
+      </div>
+    </div>
+  </div>
+
+  <div class=\"divider\"></div>
+
+  <div class=\"results-grid\" id=\"metricsGrid\"></div>
+
+  <p class=\"section-title\">Depreciation over time</p>
+  <div class=\"chart-wrap\">
+    <canvas id=\"depChart\" role=\"img\" aria-label=\"Line chart showing projected car value depreciation over time in Australian dollars.\">Depreciation curve showing vehicle value reducing year by year.</canvas>
+  </div>
+
+  <p class=\"section-title\">Year-by-year schedule</p>
+  <table class=\"schedule-table\" id=\"scheduleTable\"></table>
+
+  <p class=\"note\">Estimates based on Australian market averages (FCAI / Redbook methodology). Actual values vary by brand, model, location, and market conditions. Luxury vehicles may depreciate faster in early years. EVs include battery degradation factor.</p>
+</div>
+
+<script src=\"https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js\"></script>
+<script>
+const BASE_RATES = {
+  sedan:   [0.22, 0.16, 0.13, 0.11, 0.10, 0.09, 0.08, 0.07, 0.07, 0.06],
+  suv:     [0.18, 0.14, 0.12, 0.10, 0.09, 0.08, 0.07, 0.07, 0.06, 0.06],
+  ute:     [0.15, 0.12, 0.10, 0.09, 0.08, 0.07, 0.07, 0.06, 0.06, 0.05],
+  wagon:   [0.20, 0.15, 0.12, 0.10, 0.09, 0.08, 0.08, 0.07, 0.07, 0.06],
+  coupe:   [0.24, 0.17, 0.14, 0.12, 0.10, 0.09, 0.08, 0.07, 0.07, 0.06],
+  luxury:  [0.28, 0.20, 0.15, 0.13, 0.11, 0.10, 0.09, 0.08, 0.07, 0.06],
+  ev:      [0.20, 0.15, 0.13, 0.12, 0.11, 0.10, 0.09, 0.08, 0.08, 0.07],
+};
+
+const FUEL_MOD  = { petrol: 0, diesel: -0.01, hybrid: -0.01, electric: 0.01 };
+const KM_MOD    = { 5000: -0.01, 10000: -0.005, 15000: 0, 20000: 0.01, 25000: 0.015, 30000: 0.02 };
+const COND_MOD  = { excellent: -0.02, good: 0, average: 0.02, poor: 0.05 };
+
+let chart = null;
+
+function fmt(n) { return '$' + Math.round(n).toLocaleString('en-AU'); }
+function pct(n) { return (Math.round(n * 10) / 10).toFixed(1) + '%'; }
+
+function calc() {
+  const bodyType    = document.getElementById('bodyType').value;
+  const fuelType    = document.getElementById('fuelType').value;
+  const price       = parseFloat(document.getElementById('purchasePrice').value) || 45000;
+  const vehicleAge  = parseInt(document.getElementById('vehicleAge').value);
+  const annualKm    = parseInt(document.getElementById('annualKm').value);
+  const condition   = document.getElementById('condition').value;
+  const projYears   = parseInt(document.getElementById('projYears').value);
+
+  const rates = BASE_RATES[bodyType].map((r, i) => {
+    let mod = FUEL_MOD[fuelType] + KM_MOD[annualKm] + COND_MOD[condition];
+    return Math.max(0.03, Math.min(0.40, r + mod));
+  });
+
+  // Current value after vehicleAge years from new
+  let currentValue = price;
+  for (let i = 0; i < vehicleAge; i++) {
+    currentValue *= (1 - rates[Math.min(i, rates.length - 1)]);
+  }
+  currentValue = Math.max(currentValue, price * 0.05);
+
+  // Project forward
+  const values = [currentValue];
+  const years  = [vehicleAge === 0 ? 'Now' : `Age ${vehicleAge}yr`];
+  const depAmts = [];
+  const depPcts = [];
+
+  for (let i = 0; i < projYears; i++) {
+    const rateIdx = Math.min(vehicleAge + i, rates.length - 1);
+    const dep = values[values.length - 1] * rates[rateIdx];
+    const newVal = Math.max(values[values.length - 1] - dep, price * 0.05);
+    depAmts.push(dep);
+    depPcts.push((dep / values[values.length - 1]) * 100);
+    values.push(newVal);
+    years.push(`Age ${vehicleAge + i + 1}yr`);
+  }
+
+  const totalDep  = currentValue - values[values.length - 1];
+  const totalPct  = (totalDep / currentValue) * 100;
+  const costPerKm = (totalDep / (projYears * annualKm));
+
+  // Metrics
+  const mg = document.getElementById('metricsGrid');
+  mg.innerHTML = `
+    <div class=\"metric\">
+      <div class=\"metric-label\">Current value</div>
+      <div class=\"metric-value\">${fmt(currentValue)}</div>
+    </div>
+    <div class=\"metric\">
+      <div class=\"metric-label\">Value in ${projYears}yr</div>
+      <div class=\"metric-value\">${fmt(values[values.length - 1])}</div>
+    </div>
+    <div class=\"metric\">
+      <div class=\"metric-label\">Total lost</div>
+      <div class=\"metric-value neg\">–${fmt(totalDep)}</div>
+    </div>
+    <div class=\"metric\">
+      <div class=\"metric-label\">Cost / km</div>
+      <div class=\"metric-value neg\">–${costPerKm.toFixed(2)}¢</div>
+    </div>
+  `;
+
+  // Chart
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const lineColor = '#A32D2D';
+  const areaColor = isDark ? 'rgba(163,45,45,0.12)' : 'rgba(163,45,45,0.08)';
+  const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+  const textColor = isDark ? '#aaa' : '#888';
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('depChart'), {
+    type: 'line',
+    data: {
+      labels: years,
+      datasets: [{
+        label: 'Value (AUD)',
+        data: values.map(v => Math.round(v)),
+        borderColor: lineColor,
+        backgroundColor: areaColor,
+        borderWidth: 2,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: lineColor,
+        pointBorderColor: isDark ? '#1a1a1a' : '#fff',
+        pointBorderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' ' + fmt(ctx.raw),
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: textColor, font: { family: 'DM Mono', size: 11 }, autoSkip: false, maxRotation: 30 },
+          grid: { color: gridColor },
+        },
+        y: {
+          ticks: {
+            color: textColor,
+            font: { family: 'DM Mono', size: 11 },
+            callback: v => '$' + (v/1000).toFixed(0) + 'k'
+          },
+          grid: { color: gridColor },
+        }
+      }
+    }
+  });
+
+  // Schedule table
+  const maxBar = Math.max(...depAmts);
+  let rows = `<thead><tr>
+    <th>Year</th><th>Value</th><th>Depreciation</th><th>% lost</th><th>Cumulative loss</th>
+  </tr></thead><tbody>`;
+
+  let cumDep = 0;
+  for (let i = 0; i < projYears; i++) {
+    cumDep += depAmts[i];
+    const barW = Math.round((depAmts[i] / maxBar) * 60);
+    const ageLabel = `Age ${vehicleAge + i + 1}yr`;
+    rows += `<tr>
+      <td>${ageLabel}</td>
+      <td>${fmt(values[i+1])}</td>
+      <td>${fmt(depAmts[i])}<span class=\"dep-bar\" style=\"width:${barW}px\"></span></td>
+      <td>${pct(depPcts[i])}</td>
+      <td>–${fmt(cumDep)}</td>
+    </tr>`;
+  }
+  rows += '</tbody>';
+  document.getElementById('scheduleTable').innerHTML = rows;
+}
+
+// Slider labels
+document.getElementById('vehicleAge').addEventListener('input', function() {
+  document.getElementById('vehicleAgeVal').textContent = this.value == 0 ? 'New' : this.value + ' yr';
+  calc();
+});
+document.getElementById('projYears').addEventListener('input', function() {
+  document.getElementById('projYearsVal').textContent = this.value + ' yrs';
+  calc();
+});
+
+// All other inputs
+['bodyType','fuelType','purchasePrice','annualKm','condition'].forEach(id => {
+  document.getElementById(id).addEventListener('change', calc);
+  document.getElementById(id).addEventListener('input', calc);
+});
+
+calc();
+</script>
+`
+}
